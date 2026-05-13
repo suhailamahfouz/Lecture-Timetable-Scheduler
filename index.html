@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Lecture Timetable Scheduler</title>
+<style>
+  :root {
+    /* ── Neon / Cyberpunk Palette ── */
+    --bg:        #09090b; /* Deepest dark background */
+    --surface:   #111116; /* Sidebar/Nav background */
+    --surface2:  #181820; /* Cards/Interactive elements */
+    --border:    #2a2a35; /* Subtle borders */
+    
+    --accent:    #ff2a7a; /* Neon Pink */
+    --accent-glow: rgba(255, 42, 122, 0.3);
+    
+    --accent2:   #00e5ff; /* Neon Cyan */
+    --accent2-glow: rgba(0, 229, 255, 0.3);
+    
+    --green:     #00fa9a; /* Neon Green for success */
+    --red:       #ff1e56; /* Neon Red for errors */
+    --amber:     #ffea00; /* Neon Yellow */
+    
+    --text:      #e2e2ee; /* Primary text */
+    --muted:     #78788c; /* Secondary text */
+    --radius:    8px;
+    --font-mono: 'Consolas', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { 
+    background: var(--bg); 
+    color: var(--text); 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+    font-size: 14px; 
+    min-height: 100vh; 
+  }
+
+  /* ── Nav ── */
+  nav { 
+    background: var(--surface); 
+    border-bottom: 1px solid var(--border); 
+    padding: 0 2rem; 
+    display: flex; 
+    align-items: center; 
+    gap: 2rem; 
+    height: 60px; 
+    position: sticky; 
+    top: 0; 
+    z-index: 100; 
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  nav .logo { 
+    font-size: 20px; 
+    font-weight: 800; 
+    color: var(--accent2); 
+    letter-spacing: 2px; 
+    display: flex; 
+    align-items: center; 
+    gap: 10px; 
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    text-shadow: 0 0 10px var(--accent2-glow);
+  }
+  nav .logo svg { width: 24px; height: 24px; stroke: var(--accent); filter: drop-shadow(0 0 5px var(--accent-glow)); }
+  nav .team { margin-left: auto; font-size: 12px; color: var(--muted); text-align: right; line-height: 1.5; font-family: var(--font-mono); }
+
+  /* ── Layout ── */
+  .app { display: grid; grid-template-columns: 380px 1fr; min-height: calc(100vh - 60px); }
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.5rem; }
+  .main { padding: 1.5rem; overflow-y: auto; background: radial-gradient(circle at top right, #111116 0%, var(--bg) 100%); }
+
+  /* ── Cards ── */
+  .card { 
+    background: var(--surface2); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius); 
+    padding: 1.25rem; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .card-title { 
+    font-size: 11px; 
+    font-weight: 700; 
+    text-transform: uppercase; 
+    letter-spacing: 1.5px; 
+    color: var(--accent); 
+    margin-bottom: 1.2rem; 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; 
+    font-family: var(--font-mono);
+  }
+  .card-title::before { content: "//"; color: var(--muted); margin-right: -4px; }
+  .card-title svg { stroke: var(--accent); }
+
+  /* ── Form ── */
+  label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  input[type=text], input[type=number], select {
+    width: 100%; 
+    background: var(--bg); 
+    border: 1px solid var(--border); 
+    border-radius: 6px;
+    color: var(--text); 
+    padding: 9px 12px; 
+    font-size: 13px; 
+    outline: none; 
+    transition: all .2s ease;
+  }
+  input:focus, select:focus { 
+    border-color: var(--accent2); 
+    box-shadow: 0 0 10px var(--accent2-glow); 
+  }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .field-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .field-solo { margin-bottom: 12px; }
+
+  /* ── Buttons ── */
+  .btn { 
+    padding: 8px 16px; 
+    border-radius: 6px; 
+    font-size: 12px; 
+    font-weight: 600; 
+    cursor: pointer; 
+    border: 1px solid var(--border); 
+    background: transparent; 
+    color: var(--text); 
+    transition: all .2s; 
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn:hover { border-color: var(--accent2); color: var(--accent2); box-shadow: 0 0 10px var(--accent2-glow); }
+  
+  .btn.primary { border-color: var(--accent); color: var(--accent); }
+  .btn.primary:hover { 
+    background: rgba(255, 42, 122, 0.1); 
+    border-color: var(--accent); 
+    color: var(--accent); 
+    box-shadow: 0 0 12px var(--accent-glow); 
+  }
+  
+  .btn.danger { border-color: var(--red); color: var(--red); }
+  .btn.danger:hover { background: rgba(255, 30, 86, 0.1); box-shadow: 0 0 10px rgba(255, 30, 86, 0.3); }
+  .btn.small { padding: 6px 12px; font-size: 11px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* ── Tag list ── */
+  .tag-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-height: 180px; overflow-y: auto; padding-right: 4px; }
+  .tag { 
+    background: var(--bg); 
+    border: 1px solid var(--border); 
+    border-radius: 6px; 
+    padding: 8px 12px; 
+    font-size: 12px; 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    transition: border .2s;
+  }
+  .tag:hover { border-color: var(--muted); }
+  .tag .tag-name { color: var(--accent2); font-weight: 600; }
+  .tag .tag-meta { color: var(--muted); font-size: 11px; }
+  .tag .del { cursor: pointer; color: var(--muted); font-size: 18px; line-height: 1; transition: color .2s; }
+  .tag .del:hover { color: var(--red); text-shadow: 0 0 8px var(--red); }
+
+  /* ── Toggle algo ── */
+  .algo-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .algo-opt { 
+    border: 1px solid var(--border); 
+    border-radius: 8px; 
+    padding: 12px; 
+    cursor: pointer; 
+    text-align: center; 
+    transition: all .2s; 
+    background: var(--bg);
+  }
+  .algo-opt:hover { border-color: var(--muted); }
+  .algo-opt.active { 
+    border-color: var(--accent); 
+    background: rgba(255, 42, 122, 0.08); 
+    box-shadow: inset 0 0 10px rgba(255, 42, 122, 0.1);
+  }
+  .algo-opt .algo-name { font-weight: 700; font-size: 12px; color: var(--text); letter-spacing: 0.5px; text-transform: uppercase; }
+  .algo-opt.active .algo-name { color: var(--accent); text-shadow: 0 0 5px var(--accent-glow); }
+  .algo-opt .algo-desc { font-size: 10px; color: var(--muted); margin-top: 5px; font-family: var(--font-mono); }
+
+  /* ── Stats row ── */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 1.5rem; }
+  .stat { 
+    background: var(--surface2); 
+    border: 1px solid var(--border); 
+    border-radius: var(--radius); 
+    padding: 1.2rem; 
+    text-align: center; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .stat .val { font-size: 28px; font-weight: 800; font-family: var(--font-mono); }
+  .stat .lbl { font-size: 10px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+  .stat.green .val { color: var(--green); text-shadow: 0 0 10px rgba(0, 250, 154, 0.3); }
+  .stat.red   .val { color: var(--red);   text-shadow: 0 0 10px rgba(255, 30, 86, 0.3); }
+  .stat.blue  .val { color: var(--accent2); text-shadow: 0 0 10px var(--accent2-glow); }
+  .stat.amber .val { color: var(--amber); text-shadow: 0 0 10px rgba(255, 234, 0, 0.3); }
+
+  /* ── Timetable grid ── */
+  .grid-wrapper { 
+    overflow-x: auto; 
+    border-radius: var(--radius); 
+    border: 1px solid var(--border); 
+    background: var(--surface2);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+  }
+  table.tt { width: 100%; border-collapse: collapse; }
+  table.tt th { 
+    background: var(--surface); 
+    padding: 12px 16px; 
+    font-size: 11px; 
+    font-weight: 700; 
+    text-transform: uppercase; 
+    letter-spacing: 1px; 
+    color: var(--accent); 
+    border-bottom: 1px solid var(--border); 
+    text-align: left; 
+    white-space: nowrap; 
+  }
+  table.tt td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+  table.tt tr:last-child td { border-bottom: none; }
+  table.tt tr:hover td { background: rgba(0, 229, 255, 0.03); }
+  
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;}
+  .badge.ok  { background: rgba(0, 250, 154, 0.1); color: var(--green); border: 1px solid rgba(0, 250, 154, 0.3); box-shadow: 0 0 5px rgba(0, 250, 154, 0.2); }
+  .badge.err { background: rgba(255, 30, 86, 0.1); color: var(--red);   border: 1px solid rgba(255, 30, 86, 0.3); box-shadow: 0 0 5px rgba(255, 30, 86, 0.2); }
+  
+  /* Type Badges - matching neon theme */
+  .type-badge { display: inline-block; padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; font-family: var(--font-mono); }
+  .type-lecture { background: rgba(255, 42, 122, 0.1); color: var(--accent); border: 1px solid rgba(255, 42, 122, 0.3); }
+  .type-section { background: rgba(0, 229, 255, 0.1); color: var(--accent2); border: 1px solid rgba(0, 229, 255, 0.3); }
+  .type-lab     { background: rgba(0, 250, 154, 0.1); color: var(--green); border: 1px solid rgba(0, 250, 154, 0.3); }
+
+  .day-pill { 
+    background: rgba(0, 229, 255, 0.1); 
+    color: var(--accent2); 
+    border: 1px solid rgba(0, 229, 255, 0.3); 
+    border-radius: 4px; 
+    padding: 3px 8px; 
+    font-size: 11px; 
+    font-weight: 600; 
+  }
+  
+  .empty-state { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+  .empty-state svg { opacity: .5; margin-bottom: 1.5rem; stroke: var(--accent2); filter: drop-shadow(0 0 10px var(--accent2-glow)); }
+  .empty-state p { font-size: 14px; letter-spacing: 0.5px; }
+  .empty-state strong { color: var(--accent); font-weight: normal; }
+
+  /* ── Run button area ── */
+  .run-area { 
+    display: flex; 
+    gap: 15px; 
+    align-items: center; 
+    margin-bottom: 1.5rem; 
+    background: var(--surface2);
+    padding: 1rem 1.5rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .run-area .mode-badge { font-size: 12px; color: var(--accent2); font-family: var(--font-mono); }
+  .run-area .mode-badge::before { content: "[ "; color: var(--muted); }
+  .run-area .mode-badge::after { content: " ]"; color: var(--muted); }
+  .run-area .time-badge { font-size: 12px; color: var(--green); margin-left: auto; font-family: var(--font-mono); }
+
+  /* ── Toast ── */
+  #toast { 
+    position: fixed; 
+    bottom: 1.5rem; 
+    right: 1.5rem; 
+    background: var(--surface2); 
+    border: 1px solid var(--accent2); 
+    border-radius: 6px; 
+    padding: 12px 20px; 
+    font-size: 13px; 
+    color: var(--accent2);
+    box-shadow: 0 0 15px var(--accent2-glow);
+    opacity: 0; 
+    pointer-events: none; 
+    transition: opacity .3s; 
+    z-index: 999; 
+    font-family: var(--font-mono);
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── Export bar ── */
+  .export-bar { display: flex; gap: 10px; margin-bottom: 1.5rem; justify-content: flex-end; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* ── Server status ── */
+  .server-row { display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: var(--font-mono); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+  .dot.on  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.off { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
+      <line x1="9" y1="4" x2="9" y2="9"/><line x1="15" y1="4" x2="15" y2="9"/>
+      <line x1="7" y1="14" x2="17" y2="14"/><line x1="7" y1="18" x2="13" y2="18"/>
+    </svg>
+    TIMETABLE_SCHEDULER
+  </div>
+  <div class="team">
+    2401411 Sohaila · 2401446 Radwa · 2401385 Amany · 2401247 Yusuf
+  </div>
+</nav>
+
+<div class="app">
+<div class="sidebar">
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      C++ Backend
+    </div>
+    <div class="server-row">
+      <div class="dot" id="dot"></div>
+      <span id="srv-label">Checking…</span>
+      <button class="btn small" style="margin-left:auto" onclick="checkServer()">Retry</button>
+    </div>
+    <div style="margin-top:12px; font-size:11px; color:var(--muted); line-height:1.6; font-family: var(--font-mono);">
+      Run <code style="color:var(--accent); background: var(--bg); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border);">python server.py</code> to connect binary.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Algorithm</div>
+    <div class="algo-toggle">
+      <div class="algo-opt active" id="opt-greedy" onclick="setAlgo('greedy')">
+        <div class="algo-name">Greedy</div>
+        <div class="algo-desc">Fast · O(C·T·R)</div>
+      </div>
+      <div class="algo-opt" id="opt-brute" onclick="setAlgo('brute')">
+        <div class="algo-name">Brute Force</div>
+        <div class="algo-desc">Optimal · ≤ 10 courses</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      Courses
+    </div>
+    <div class="field-row three">
+      <div><label>Course Name</label><input id="c-name" type="text" placeholder="Data Structures"/></div>
+      <div><label>Course ID</label><input id="c-id" type="text" placeholder="CS101"/></div>
+      <div>
+        <label>Type</label>
+        <select id="c-type">
+          <option value="Lecture">Lecture</option>
+          <option value="Section">Tutorial</option>
+          <option value="Lab">Lab</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row three">
+      <div><label>Instructor</label><input id="c-inst" type="text" placeholder="Prof. Ahmed"/></div>
+      <div><label>Group</label><input id="c-grp" type="text" placeholder="Group A"/></div>
+      <div><label>Students</label><input id="c-stu" type="number" min="1" max="500" value="30"/></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary small" onclick="addCourse()">+ Add Course</button>
+      <button class="btn small" onclick="loadSample()">Load Sample Data</button>
+    </div>
+    <div class="tag-list" id="course-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Rooms
+    </div>
+    <div class="field-row">
+      <div><label>Room Name</label><input id="r-name" type="text" placeholder="Hall 101"/></div>
+      <div><label>Capacity</label><input id="r-cap" type="number" min="1" value="50"/></div>
+    </div>
+    <div class="btn-row"><button class="btn primary small" onclick="addRoom()">+ Add Room</button></div>
+    <div class="tag-list" id="room-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      Time Slots
+    </div>
+    <div class="field-row">
+      <div>
+        <label>Day</label>
+        <select id="t-day">
+          <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+          <option>Thursday</option><option>Sunday</option>
+        </select>
+      </div>
+      <div><label>Time</label><input id="t-time" type="text" placeholder="08:00 - 09:00"/></div>
+    </div>
+    <div class="btn-row"><button class="btn primary small" onclick="addSlot()">+ Add Slot</button></div>
+    <div class="tag-list" id="slot-list"></div>
+  </div>
+
+</div><div class="main">
+
+  <div class="run-area">
+    <button class="btn primary" onclick="runScheduler()" id="run-btn">
+      ▶ Run Scheduler
+    </button>
+    <span class="mode-badge" id="mode-badge">Greedy Algorithm</span>
+    <span class="time-badge" id="time-badge"></span>
+  </div>
+
+  <div class="stats" id="stats-row" style="display:none">
+    <div class="stat blue"><div class="val" id="s-total">0</div><div class="lbl">Total Courses</div></div>
+    <div class="stat green"><div class="val" id="s-assigned">0</div><div class="lbl">Assigned</div></div>
+    <div class="stat red"><div class="val" id="s-unsched">0</div><div class="lbl">Unscheduled</div></div>
+    <div class="stat amber"><div class="val" id="s-rate">0%</div><div class="lbl">Success Rate</div></div>
+  </div>
+
+  <div class="export-bar" id="export-bar" style="display:none">
+    <button class="btn small" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn small" onclick="exportJSON()">⬇ Export JSON</button>
+    <button class="btn small" onclick="printTable()">🖨 Print</button>
+  </div>
+
+  <div id="output">
+    <div class="empty-state">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
+        <line x1="9" y1="4" x2="9" y2="9"/><line x1="15" y1="4" x2="15" y2="9"/>
+        <line x1="7" y1="14" x2="17" y2="14"/><line x1="7" y1="18" x2="13" y2="18"/>
+      </svg>
+      <p>Add courses, rooms & time slots, then click <strong>Run Scheduler</strong></p>
+    </div>
+  </div>
+
+</div></div><div id="toast"></div>
+
+<script>
+/* ── State ── */
+let courses = [], rooms = [], slots = [], algo = 'greedy';
+let lastResult = null;
+let serverOnline = false;
+const SERVER = 'http://localhost:8000/schedule';
+
+/* ── Server check ── */
+async function checkServer() {
+  document.getElementById('dot').className = 'dot';
+  document.getElementById('srv-label').textContent = 'Checking…';
+  try {
+    const r = await fetch(SERVER, { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({algorithm:'greedy', courses:[{id:'x',name:'test',instructor:'a',group:'g',students:10}],
+        rooms:[{id:'r1',name:'R1',capacity:20}], slots:[{id:'t1',day:'Mon',time:'8-9'}]}) });
+    if (r.ok) {
+      serverOnline = true;
+      document.getElementById('dot').className = 'dot on';
+      document.getElementById('srv-label').textContent = 'Connected — C++ binary running';
+    } else throw new Error();
+  } catch {
+    serverOnline = false;
+    document.getElementById('dot').className = 'dot off';
+    document.getElementById('srv-label').textContent = 'Offline — running JS simulation';
+  }
+}
+checkServer();
+
+/* ── Algo toggle ── */
+function setAlgo(a) {
+  algo = a;
+  document.getElementById('opt-greedy').classList.toggle('active', a === 'greedy');
+  document.getElementById('opt-brute').classList.toggle('active', a === 'brute');
+  document.getElementById('mode-badge').textContent = a === 'greedy' ? 'Greedy Algorithm' : 'Brute Force Algorithm';
+}
+
+/* ── Add helpers ── */
+let cIdx = 1, rIdx = 1, tIdx = 1;
+
+function addCourse() {
+  const name = document.getElementById('c-name').value.trim();
+  const id   = document.getElementById('c-id').value.trim()   || 'C' + cIdx;
+  const type = document.getElementById('c-type').value; // بناخد النوع هنا
+  const inst = document.getElementById('c-inst').value.trim() || 'Instructor';
+  const grp  = document.getElementById('c-grp').value.trim()  || 'Group A';
+  const stu  = parseInt(document.getElementById('c-stu').value) || 30;
+  if (!name) return toast('Enter a course name');
+  courses.push({ id, name, type, instructor: inst, group: grp, students: stu }); // بنضيفه للـ array
+  cIdx++;
+  renderList('course-list', courses, (c, i) =>
+    `<span class="tag-name">${c.name} [${c.type}]</span><span class="tag-meta">${c.instructor} · ${c.group} · ${c.students} stu</span>`, i => { courses.splice(i,1); renderCourses(); });
+  ['c-name','c-id','c-inst','c-grp'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('c-stu').value = 30;
+}
+
+function addRoom() {
+  const name = document.getElementById('r-name').value.trim();
+  const cap  = parseInt(document.getElementById('r-cap').value) || 50;
+  if (!name) return toast('Enter a room name');
+  rooms.push({ id: 'R' + rIdx++, name, capacity: cap });
+  renderList('room-list', rooms, (r, i) =>
+    `<span class="tag-name">${r.name}</span><span class="tag-meta">Cap: ${r.capacity}</span>`, i => { rooms.splice(i,1); renderRooms(); });
+  document.getElementById('r-name').value = '';
+  document.getElementById('r-cap').value  = 50;
+}
+
+function addSlot() {
+  const day  = document.getElementById('t-day').value;
+  const time = document.getElementById('t-time').value.trim();
+  if (!time) return toast('Enter a time range');
+  slots.push({ id: 'T' + tIdx++, day, time });
+  renderList('slot-list', slots, (s, i) =>
+    `<span class="tag-name">${s.day}</span><span class="tag-meta">${s.time}</span>`, i => { slots.splice(i,1); renderSlots(); });
+  document.getElementById('t-time').value = '';
+}
+
+function renderCourses() {
+  renderList('course-list', courses, (c, i) =>
+    `<span class="tag-name">${c.name} [${c.type}]</span><span class="tag-meta">${c.instructor} · ${c.group} · ${c.students} stu</span>`,
+    i => { courses.splice(i, 1); renderCourses(); });
+}
+function renderRooms() {
+  renderList('room-list', rooms, (r) =>
+    `<span class="tag-name">${r.name}</span><span class="tag-meta">Cap: ${r.capacity}</span>`,
+    i => { rooms.splice(i, 1); renderRooms(); });
+}
+function renderSlots() {
+  renderList('slot-list', slots, (s) =>
+    `<span class="tag-name">${s.day}</span><span class="tag-meta">${s.time}</span>`,
+    i => { slots.splice(i, 1); renderSlots(); });
+}
+
+function renderList(containerId, arr, rowFn, delFn) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = arr.map((item, i) => `
+    <div class="tag">
+      <div style="display:flex;gap:8px;align-items:center">${rowFn(item, i)}</div>
+      <span class="del" onclick="(${delFn.toString()})(${i})">×</span>
+    </div>`).join('');
+}
+
+/* ── Sample data ── */
+function loadSample() {
+  courses = [
+    { id:'C1', name:'Data Structures',   type:'Lecture', instructor:'Prof. Ahmed', group:'Group A', students:40 },
+    { id:'C2', name:'Algorithms',        type:'Section', instructor:'Dr. Sara',    group:'Group B', students:35 },
+    { id:'C3', name:'Calculus',          type:'Lecture', instructor:'Prof. Ahmed', group:'Group A', students:40 },
+    { id:'C4', name:'Computer Networks', type:'Lab',     instructor:'Dr. Walid',   group:'Group C', students:25 },
+    { id:'C5', name:'Operating Systems', type:'Lecture', instructor:'Dr. Sara',    group:'Group D', students:30 },
+  ];
+  rooms = [
+    { id:'R1', name:'Hall 101',  capacity:50 },
+    { id:'R2', name:'Room 202',  capacity:30 },
+    { id:'R3', name:'Lab 301',   capacity:25 },
+  ];
+  slots = [
+    { id:'T1', day:'Sunday',    time:'08:00 - 09:00' },
+    { id:'T2', day:'Sunday',    time:'09:00 - 10:00' },
+    { id:'T3', day:'Monday',    time:'08:00 - 09:00' },
+    { id:'T4', day:'Monday',    time:'09:00 - 10:00' },
+    { id:'T5', day:'Tuesday',   time:'08:00 - 09:00' },
+    { id:'T6', day:'Wednesday', time:'10:00 - 11:00' },
+  ];
+  renderCourses(); renderRooms(); renderSlots();
+  toast('Sample data loaded');
+}
+
+/* ── Run ── */
+async function runScheduler() {
+  if (!courses.length) return toast('Add at least one course');
+  if (!rooms.length)   return toast('Add at least one room');
+  if (!slots.length)   return toast('Add at least one time slot');
+
+  const btn = document.getElementById('run-btn');
+  btn.innerHTML = '⏳ RUNNING...'; btn.disabled = true;
+
+  const payload = { algorithm: algo, courses, rooms, slots };
+
+  try {
+    let result;
+    const t0 = performance.now();
+
+    if (serverOnline) {
+      const r = await fetch(SERVER, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      result = await r.json();
+    } else {
+      result = runJS(payload);
+    }
+
+    const elapsed = Math.round(performance.now() - t0);
+    lastResult = result;
+    renderResult(result, elapsed, serverOnline ? 'C++ binary' : 'JS simulation');
+
+  } catch(e) {
+    toast('Error: ' + e.message);
+  }
+
+  btn.innerHTML = '▶ RUN SCHEDULER'; btn.disabled = false;
+}
+
+/* ── JS simulation (mirrors C++ logic) ── */
+function hasConflict(timetable, c, r, t) {
+  for (const a of timetable) {
+    if (!a.assigned) continue;
+    if (a.slot.id === t.id) {
+      if (a.course.instructor === c.instructor) return true;
+      if (a.room.id           === r.id)         return true;
+      if (a.course.group      === c.group)      return true;
+    }
+  }
+  return r.capacity < c.students;
+}
+
+function runGreedy(data) {
+  const sorted = [...data.courses].sort((a,b) => b.students - a.students);
+  const timetable = [];
+  for (const course of sorted) {
+    let placed = false;
+    for (const slot of data.slots) {
+      for (const room of data.rooms) {
+        if (!hasConflict(timetable, course, room, slot)) {
+          timetable.push({ course, room, slot, assigned: true });
+          placed = true; break;
+        }
+      }
+      if (placed) break;
+    }
+    if (!placed) timetable.push({ course, room: null, slot: null, assigned: false });
+  }
+  return timetable;
+}
+
+function runBrute(data) {
+  if (data.courses.length > 10) return runGreedy(data);
+  const allSlotRoom = [];
+  for (const s of data.slots) for (const r of data.rooms) allSlotRoom.push({s, r});
+  const n = data.courses.length, m = allSlotRoom.length;
+  let best = null, bestScore = -1;
+  const indices = new Array(n).fill(0);
+  while (true) {
+    const candidate = [];
+    for (let i = 0; i < n; i++) {
+      const { s, r } = allSlotRoom[indices[i]];
+      const c = data.courses[i];
+      if (!hasConflict(candidate, c, r, s))
+        candidate.push({ course: c, room: r, slot: s, assigned: true });
+      else
+        candidate.push({ course: c, room: null, slot: null, assigned: false });
+    }
+    const score = candidate.filter(a => a.assigned).length;
+    if (score > bestScore) { bestScore = score; best = candidate; }
+    let pos = n - 1;
+    while (pos >= 0) { indices[pos]++; if (indices[pos] < m) break; indices[pos--] = 0; }
+    if (pos < 0) break;
+  }
+  return best;
+}
+
+function runJS(data) {
+  const timetable = data.algorithm === 'brute' ? runBrute(data) : runGreedy(data);
+  const assigned    = timetable.filter(a =>  a.assigned).length;
+  const unscheduled = timetable.filter(a => !a.assigned).length;
+  return {
+    algorithm: data.algorithm,
+    elapsed_ms: 0,
+    assigned, unscheduled,
+    timetable: timetable.map(a => ({
+      course_id:   a.course.id,
+      course_name: a.course.name,
+      type:        a.course.type || 'Lecture', // بنمرر النوع هنا
+      instructor:  a.course.instructor,
+      group:       a.course.group,
+      room:        a.assigned ? a.room.name : '',
+      day:         a.assigned ? a.slot.day  : '',
+      time:        a.assigned ? a.slot.time : '',
+      status:      a.assigned ? 'assigned' : 'unscheduled'
+    }))
+  };
+}
+
+/* ── Render result ── */
+function renderResult(result, elapsed, source) {
+  const total = result.timetable.length;
+  const rate  = total ? Math.round(result.assigned / total * 100) : 0;
+
+  document.getElementById('stats-row').style.display = 'grid';
+  document.getElementById('export-bar').style.display = 'flex';
+  document.getElementById('s-total').textContent    = total;
+  document.getElementById('s-assigned').textContent = result.assigned;
+  document.getElementById('s-unsched').textContent  = result.unscheduled;
+  document.getElementById('s-rate').textContent     = rate + '%';
+  document.getElementById('time-badge').innerHTML =
+    `${source} <span style="color:var(--muted)">·</span> ${result.elapsed_ms || elapsed}ms`;
+
+  const rows = result.timetable.map(a => {
+    // تحديد كلاس اللون بناءً على النوع
+    const tClass = a.type ? a.type.toLowerCase() : 'lecture';
+    const displayType = a.type || 'Lecture';
+
+    return `
+    <tr>
+      <td><strong>${a.course_name}</strong><br><span style="color:var(--muted);font-size:11px;font-family:var(--font-mono)">${a.course_id}</span></td>
+      <td><span class="type-badge type-${tClass}">${displayType}</span></td> <td>${a.instructor}</td>
+      <td><span style="font-size:11px;background:var(--bg);padding:3px 8px;border-radius:4px;border:1px solid var(--border);color:var(--muted)">${a.group}</span></td>
+      <td>${a.status==='assigned' ? `<span style="color:var(--accent2)">${a.room}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${a.status==='assigned' ? `<span class="day-pill">${a.day}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${a.status==='assigned' ? `<span style="font-family:var(--font-mono);font-size:12px">${a.time}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+      <td><span class="badge ${a.status==='assigned'?'ok':'err'}">${a.status}</span></td>
+    </tr>`;
+  }).join('');
+
+  // ضفنا عمود Type هنا
+  document.getElementById('output').innerHTML = `
+    <div class="grid-wrapper">
+      <table class="tt">
+        <thead><tr>
+          <th>Course</th><th>Type</th><th>Instructor</th><th>Group</th><th>Room</th><th>Day</th><th>Time</th><th>Status</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+/* ── Export ── */
+function exportCSV() {
+  if (!lastResult) return;
+  // ضفنا عمود النوع في الـ CSV
+  const header = 'Course,Type,Instructor,Group,Room,Day,Time,Status\n';
+  const rows = lastResult.timetable.map(a =>
+    `"${a.course_name}","${a.type || 'Lecture'}","${a.instructor}","${a.group}","${a.room}","${a.day}","${a.time}","${a.status}"`
+  ).join('\n');
+  download('timetable.csv', 'text/csv', header + rows);
+}
+
+function exportJSON() {
+  if (!lastResult) return;
+  download('timetable.json', 'application/json', JSON.stringify(lastResult, null, 2));
+}
+
+function printTable() { window.print(); }
+
+function download(name, type, content) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type}));
+  a.download = name; a.click();
+}
+
+/* ── Toast ── */
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = `> ${msg}`; 
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
